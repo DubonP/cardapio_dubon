@@ -813,9 +813,10 @@
       (cat.precosPorQuantidade || []).forEach((p) => {
         precos_quantidade[String(p.quantidadeMinima)] = parseFloat(p.preco);
       });
-      const preco_unico = cat.precosPorQuantidade?.[0]
+      // Bebida não tem preço de categoria — só os produtos. Ignora faixa antiga que ficou no banco.
+      const preco_unico = tipo === 'bebida' ? 0 : (cat.precosPorQuantidade?.[0]
         ? parseFloat(cat.precosPorQuantidade[0].preco)
-        : (cat.precoKilo ? parseFloat(cat.precoKilo) : 0);
+        : (cat.precoKilo ? parseFloat(cat.precoKilo) : 0));
       return {
         ...cat,
         tipo: tipoRender,
@@ -1278,8 +1279,8 @@
         }
 
         const displayPrice =
-          cat.preco_unico > 0 ? cat.preco_unico :
-          (prod.preco && parseFloat(prod.preco) > 0 ? parseFloat(prod.preco) : null);
+          (prod.preco && parseFloat(prod.preco) > 0) ? parseFloat(prod.preco) :
+          (cat.preco_unico > 0 ? cat.preco_unico : null);
         if (displayPrice && cat.tipoOriginal !== 'kilo') {
           const priceEl = document.createElement('div');
           priceEl.className = 'item-row-price';
