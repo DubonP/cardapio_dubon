@@ -1,7 +1,12 @@
 // Helpers compartilhados entre Relatórios e Caixa para os recordes por dia da semana.
 
-// Ordem de exibição: segunda primeiro (diaSemana: 0=Dom..6=Sáb, como o backend)
-export const ORDEM_SEMANA = [1, 2, 3, 4, 5, 6, 0]
+// Categoria especial dos feriados (o backend usa 0=Dom..6=Sáb e 7=Feriado)
+export const FERIADO = 7
+
+// Ordem de exibição: segunda primeiro, feriado por último
+export const ORDEM_SEMANA = [1, 2, 3, 4, 5, 6, 0, FERIADO]
+
+export const NOMES_DIA_CURTO = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 
 // "2026-10-12" -> "12/10/26"
 export function fmtDataCurta(dateStr) {

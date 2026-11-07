@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import api from '../lib/api'
-import { diaSemanaDe, fmtDataCurta } from '../lib/recordes'
+import { diaSemanaDe, fmtDataCurta, FERIADO } from '../lib/recordes'
 
 const fmt = (v) => 'R$ ' + Number(v ?? 0).toFixed(2).replace('.', ',')
 
@@ -83,22 +83,32 @@ function fimSemana() {
 // ─── Recorde do dia da semana (ao lado de "Vendas do dia") ───────────────────
 const NOMES_DIA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
 
+// recordes = resposta de /api/admin/relatorios/recordes?data=... ({ categorias, feriadoData })
 function RecordeDia({ data, totalVendas, recordes }) {
-  if (!recordes) return null
-  const dow = diaSemanaDe(data)
-  const slot = recordes.find((r) => r.diaSemana === dow)
-  if (!slot?.recorde) return null
-  const nome = NOMES_DIA[dow]
+  if (!recordes?.categorias) return null
+  // Em feriado, compara com o recorde de feriados em vez do dia da semana
+  const feriado = recordes.feriadoData
+  const categoria = feriado ? FERIADO : diaSemanaDe(data)
+  const slot = recordes.categorias.find((r) => r.diaSemana === categoria)
+  const nome = feriado ? 'feriado' : NOMES_DIA[categoria]
+  const sufixo = (r) => (r.feriado ? ` – ${r.feriado}` : '')
 
-  // Este dia é o recorde (bateu o anterior ou é o primeiro registro deste dia da semana)
+  const banner = feriado && (
+    <p className="text-xs font-semibold text-amber-600 mb-1">🎉 Feriado: {feriado}</p>
+  )
+
+  if (!slot?.recorde) return banner || null
+
+  // Este dia é o recorde (bateu o anterior ou é o primeiro registro desta categoria)
   if (slot.recorde.data === data) {
     return (
       <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2">
+        {banner}
         <p className="font-bold text-amber-700">🏆 {data === hoje() ? 'NOVO RECORDE!' : `Recorde de ${nome}!`}</p>
         <p className="text-xs text-amber-600">
           {slot.anterior
-            ? `Superou ${fmt(slot.anterior.total)} de ${fmtDataCurta(slot.anterior.data)}`
-            : `Maior ${nome} registrada`}
+            ? `Superou ${fmt(slot.anterior.total)} de ${fmtDataCurta(slot.anterior.data)}${sufixo(slot.anterior)}`
+            : feriado ? 'Maior feriado registrado' : `Maior ${nome} registrada`}
         </p>
       </div>
     )
@@ -108,9 +118,10 @@ function RecordeDia({ data, totalVendas, recordes }) {
   const falta = Math.max(0, slot.recorde.total - totalVendas)
   return (
     <div className="rounded-lg bg-gray-50 border border-gray-100 px-3 py-2">
+      {banner}
       <div className="flex items-center justify-between gap-2 text-sm">
         <span className="text-gray-500">
-          🏆 Recorde de {nome}: <b className="text-gray-700">{fmt(slot.recorde.total)}</b> ({fmtDataCurta(slot.recorde.data)})
+          🏆 Recorde de {nome}: <b className="text-gray-700">{fmt(slot.recorde.total)}</b> ({fmtDataCurta(slot.recorde.data)}{sufixo(slot.recorde)})
         </span>
         <span className="font-semibold text-gray-600">{pct.toFixed(0)}%</span>
       </div>
@@ -138,7 +149,7 @@ function ViewDia() {
     setLoading(true)
     setErro('')
     // Recordes por dia da semana — se falhar, o caixa continua funcionando
-    api.get('/api/admin/relatorios/recordes').then((r) => setRecordes(r.data)).catch(() => setRecordes(null))
+    api.get(`/api/admin/relatorios/recordes?data=${data}`).then((r) => setRecordes(r.data)).catch(() => setRecordes(null))
     try {
       const { data: res } = await api.get(`/api/admin/caixa/dia?data=${data}`)
       setResult(res)

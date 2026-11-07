@@ -3,7 +3,8 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
 import api from '../lib/api'
-import { ORDEM_SEMANA, fmtDataCurta } from '../lib/recordes'
+import { ORDEM_SEMANA, FERIADO, NOMES_DIA_CURTO, fmtDataCurta, diaSemanaDe } from '../lib/recordes'
+import Modal from '../components/Modal'
 
 const fmt = (v) => 'R$ ' + Number(v ?? 0).toFixed(2).replace('.', ',')
 
@@ -76,16 +77,23 @@ function RecordeCard({ item, onSalvo }) {
     }
   }
 
+  const isFeriado = item.diaSemana === FERIADO
+
   return (
-    <div className="bg-white rounded-xl border shadow-sm p-4 flex flex-col">
+    <div className={`rounded-xl border shadow-sm p-4 flex flex-col ${isFeriado ? 'bg-amber-50 border-amber-200' : 'bg-white'}`}>
       <div className="flex items-center justify-between mb-1">
-        <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">{item.nome}</span>
-        <span className="text-lg">🏆</span>
+        <span className={`text-xs font-semibold uppercase tracking-wide ${isFeriado ? 'text-amber-600' : 'text-gray-400'}`}>
+          {item.nome}
+        </span>
+        <span className="text-lg">{isFeriado ? '🎉' : '🏆'}</span>
       </div>
       {item.recorde ? (
         <>
           <div className="text-2xl font-bold text-gray-800">{fmt(item.recorde.total)}</div>
-          <div className="text-xs text-gray-400 mb-3">em {fmtDataCurta(item.recorde.data)}</div>
+          <div className="text-xs text-gray-400 mb-3">
+            em {fmtDataCurta(item.recorde.data)}
+            {isFeriado && ` (${NOMES_DIA_CURTO[diaSemanaDe(item.recorde.data)]}) – ${item.recorde.feriado}`}
+          </div>
           <textarea
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
@@ -111,8 +119,128 @@ function RecordeCard({ item, onSalvo }) {
   )
 }
 
+// Modal para ver/ajustar os feriados de um ano (automáticos + cadastrados à mão)
+function FeriadosModal({ onClose, onAlterado }) {
+  const anoAtual = Number(hoje().slice(0, 4))
+  const [ano, setAno] = useState(anoAtual)
+  const [lista, setLista] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [erro, setErro] = useState('')
+  const [novaData, setNovaData] = useState('')
+  const [novoNome, setNovoNome] = useState('')
+
+  const carregar = useCallback(async () => {
+    setLoading(true)
+    setErro('')
+    try {
+      const { data } = await api.get(`/api/admin/relatorios/feriados?ano=${ano}`)
+      setLista(data)
+    } catch {
+      setErro('Erro ao carregar feriados')
+    } finally {
+      setLoading(false)
+    }
+  }, [ano])
+
+  useEffect(() => { carregar() }, [carregar])
+
+  async function acao(fn) {
+    setErro('')
+    try {
+      await fn()
+      await carregar()
+      onAlterado()
+    } catch (e) {
+      setErro(e?.response?.data?.error || 'Erro ao salvar')
+    }
+  }
+
+  const desligar = (f) => acao(() => api.put(`/api/admin/relatorios/feriados/${f.data}`, { ativo: false }))
+  const restaurar = (f) => acao(() => api.delete(`/api/admin/relatorios/feriados/${f.data}`))
+  const remover = (f) => acao(() => api.delete(`/api/admin/relatorios/feriados/${f.data}`))
+  const adicionar = () => acao(async () => {
+    await api.put(`/api/admin/relatorios/feriados/${novaData}`, { nome: novoNome, ativo: true })
+    if (Number(novaData.slice(0, 4)) !== ano) setAno(Number(novaData.slice(0, 4)))
+    setNovaData('')
+    setNovoNome('')
+  })
+
+  return (
+    <Modal title="Feriados" onClose={onClose} size="lg">
+      <p className="text-xs text-gray-500 mb-3">
+        Feriados nacionais, de SP, Carnaval, Corpus Christi e vésperas de Natal/Ano Novo já vêm automáticos.
+        Adicione aqui os feriados de Monte Azul Paulista ou qualquer dia especial.
+      </p>
+
+      <div className="flex items-center gap-2 mb-3">
+        <button onClick={() => setAno(ano - 1)} className="px-2 py-1 rounded border text-sm">‹</button>
+        <span className="font-semibold text-gray-700 w-14 text-center">{ano}</span>
+        <button onClick={() => setAno(ano + 1)} className="px-2 py-1 rounded border text-sm">›</button>
+      </div>
+
+      {erro && <p className="text-sm text-red-500 mb-2">{erro}</p>}
+
+      {loading ? (
+        <div className="text-center py-6 text-gray-400 text-sm">Carregando…</div>
+      ) : (
+        <ul className="divide-y divide-gray-100 mb-4">
+          {lista.map((f) => (
+            <li key={f.data} className={`flex items-center gap-2 py-1.5 text-sm ${f.ativo ? '' : 'opacity-50'}`}>
+              <span className="font-mono text-gray-500 w-28 shrink-0">
+                {fmtDataCurta(f.data)} {NOMES_DIA_CURTO[diaSemanaDe(f.data)]}
+              </span>
+              <span className={`flex-1 ${f.ativo ? 'text-gray-800' : 'line-through text-gray-500'}`}>
+                {f.nome}
+                {!f.automatico && <span className="ml-1 text-xs text-blue-500">(manual)</span>}
+              </span>
+              {f.automatico ? (
+                f.ativo ? (
+                  <button onClick={() => desligar(f)} className="text-xs text-red-500 hover:underline">Não contar</button>
+                ) : (
+                  <button onClick={() => restaurar(f)} className="text-xs text-emerald-600 hover:underline">Voltar a contar</button>
+                )
+              ) : (
+                <button onClick={() => remover(f)} className="text-xs text-red-500 hover:underline">Remover</button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="border-t pt-3">
+        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Adicionar feriado</p>
+        <div className="flex gap-2 flex-wrap">
+          <input
+            type="date"
+            value={novaData}
+            onChange={(e) => setNovaData(e.target.value)}
+            className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm"
+          />
+          <input
+            type="text"
+            value={novoNome}
+            onChange={(e) => setNovoNome(e.target.value)}
+            placeholder="Nome (ex: Aniversário da cidade)"
+            className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm flex-1 min-w-[10rem]"
+          />
+          <button
+            onClick={adicionar}
+            disabled={!novaData || !novoNome.trim()}
+            className="text-sm font-medium px-3 py-1.5 rounded-lg bg-brand text-white disabled:opacity-40"
+          >
+            Adicionar
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
 function RecordesSemana() {
   const [recordes, setRecordes] = useState([])
+  const [feriados, setFeriados] = useState([])
+  const [verTodosFeriados, setVerTodosFeriados] = useState(false)
+  const [modalFeriados, setModalFeriados] = useState(false)
   const [loading, setLoading] = useState(true)
   const [erro, setErro] = useState('')
 
@@ -121,7 +249,8 @@ function RecordesSemana() {
     setErro('')
     try {
       const { data } = await api.get('/api/admin/relatorios/recordes')
-      setRecordes(data)
+      setRecordes(data.categorias)
+      setFeriados(data.feriados)
     } catch {
       setErro('Erro ao carregar recordes')
     } finally {
@@ -136,27 +265,88 @@ function RecordesSemana() {
   }
 
   const porDia = new Map(recordes.map((r) => [r.diaSemana, r]))
+  const recordeFeriado = porDia.get(FERIADO)?.recorde
+  const feriadosVisiveis = verTodosFeriados ? feriados : feriados.slice(0, 10)
 
   return (
     <div className="mt-5">
       <div className="flex items-center gap-2 mb-1">
         <span>🏆</span>
         <h3 className="font-semibold text-gray-700 text-sm">Recordes por dia da semana</h3>
+        <button
+          onClick={() => setModalFeriados(true)}
+          className="ml-auto text-xs text-brand-light border border-brand/30 px-3 py-1.5 rounded-lg hover:bg-brand/5"
+        >
+          🎉 Gerenciar feriados
+        </button>
       </div>
       <p className="text-xs text-gray-400 mb-3">
-        Maior faturamento (Balcão + Delivery) de cada dia da semana. A anotação some quando um novo recorde é batido.
+        Maior faturamento (Balcão + Delivery) de cada dia da semana. Feriados não contam no dia da semana — ficam
+        na categoria Feriado. A anotação some quando um novo recorde é batido.
       </p>
       {loading ? (
         <div className="text-center py-8 text-gray-400 text-sm">Carregando…</div>
       ) : erro ? (
         <div className="text-center py-8 text-red-400 text-sm">{erro}</div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {ORDEM_SEMANA.map((d) => porDia.get(d)).filter(Boolean).map((item) => (
-            <RecordeCard key={item.diaSemana} item={item} onSalvo={onSalvo} />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {ORDEM_SEMANA.map((d) => porDia.get(d)).filter(Boolean).map((item) => (
+              <RecordeCard key={item.diaSemana} item={item} onSalvo={onSalvo} />
+            ))}
+          </div>
+
+          {/* Lista de feriados com o faturamento de cada um */}
+          <div className="bg-white rounded-xl border shadow-sm overflow-hidden mt-3">
+            <div className="px-4 py-3 border-b border-gray-100 flex items-center gap-2">
+              <span>🎉</span>
+              <h3 className="font-semibold text-gray-700 text-sm">Vendas nos feriados</h3>
+              <span className="text-xs text-gray-400">{feriados.length} feriado{feriados.length !== 1 ? 's' : ''}</span>
+            </div>
+            {feriados.length === 0 ? (
+              <div className="text-center py-6 text-gray-400 text-sm">Nenhum feriado desde a primeira venda</div>
+            ) : (
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="text-left px-4 py-2 text-xs text-gray-400 font-semibold">Data</th>
+                    <th className="text-left px-4 py-2 text-xs text-gray-400 font-semibold">Feriado</th>
+                    <th className="text-right px-4 py-2 text-xs text-gray-400 font-semibold">Vendas</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-50">
+                  {feriadosVisiveis.map((f) => {
+                    const isRecorde = recordeFeriado?.data === f.data
+                    return (
+                      <tr key={f.data} className={isRecorde ? 'bg-amber-50' : 'hover:bg-gray-50'}>
+                        <td className="px-4 py-2 text-gray-500 font-mono whitespace-nowrap">
+                          {fmtDataCurta(f.data)} {NOMES_DIA_CURTO[diaSemanaDe(f.data)]}
+                        </td>
+                        <td className="px-4 py-2 text-gray-800">
+                          {f.nome} {isRecorde && <span title="Recorde de feriado">🏆</span>}
+                        </td>
+                        <td className="px-4 py-2 text-right font-semibold text-gray-800">
+                          {f.total > 0 ? fmt(f.total) : <span className="text-gray-300">—</span>}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            )}
+            {feriados.length > 10 && (
+              <button
+                onClick={() => setVerTodosFeriados(!verTodosFeriados)}
+                className="w-full text-xs text-brand-light py-2 border-t border-gray-100 hover:bg-gray-50"
+              >
+                {verTodosFeriados ? 'Mostrar menos' : `Ver todos (${feriados.length})`}
+              </button>
+            )}
+          </div>
+        </>
       )}
+
+      {modalFeriados && <FeriadosModal onClose={() => setModalFeriados(false)} onAlterado={carregar} />}
     </div>
   )
 }
