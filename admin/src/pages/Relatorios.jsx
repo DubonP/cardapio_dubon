@@ -3,6 +3,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
 import api from '../lib/api'
+import { ORDEM_SEMANA, fmtDataCurta } from '../lib/recordes'
 
 const fmt = (v) => 'R$ ' + Number(v ?? 0).toFixed(2).replace('.', ',')
 
@@ -47,6 +48,115 @@ function ChartTooltip({ active, payload, label }) {
     <div className="bg-white border border-gray-200 rounded-lg shadow-sm px-3 py-2 text-sm">
       <p className="text-gray-400 text-xs mb-0.5">{label}</p>
       <p className="font-bold text-gray-800">{fmt(payload[0].value)}</p>
+    </div>
+  )
+}
+
+function RecordeCard({ item, onSalvo }) {
+  const [texto, setTexto] = useState(item.anotacao || '')
+  const [salvando, setSalvando] = useState(false)
+  const [msg, setMsg] = useState('')
+
+  useEffect(() => { setTexto(item.anotacao || '') }, [item.anotacao, item.recorde?.data])
+
+  const alterado = texto.trim() !== (item.anotacao || '').trim()
+
+  async function salvar() {
+    setSalvando(true)
+    setMsg('')
+    try {
+      const { data } = await api.put(`/api/admin/relatorios/recordes/${item.diaSemana}/anotacao`, { texto })
+      onSalvo(item.diaSemana, data.anotacao)
+      setMsg('Salvo')
+      setTimeout(() => setMsg(''), 2000)
+    } catch (e) {
+      setMsg(e?.response?.data?.error || 'Erro ao salvar')
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  return (
+    <div className="bg-white rounded-xl border shadow-sm p-4 flex flex-col">
+      <div className="flex items-center justify-between mb-1">
+        <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">{item.nome}</span>
+        <span className="text-lg">🏆</span>
+      </div>
+      {item.recorde ? (
+        <>
+          <div className="text-2xl font-bold text-gray-800">{fmt(item.recorde.total)}</div>
+          <div className="text-xs text-gray-400 mb-3">em {fmtDataCurta(item.recorde.data)}</div>
+          <textarea
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            placeholder="Anotações (ex: feriado, calor, evento…)"
+            rows={3}
+            className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-sm resize-y flex-1"
+          />
+          <div className="flex items-center justify-end gap-2 mt-2">
+            {msg && <span className={`text-xs ${msg === 'Salvo' ? 'text-emerald-600' : 'text-red-500'}`}>{msg}</span>}
+            <button
+              onClick={salvar}
+              disabled={!alterado || salvando}
+              className="text-xs font-medium px-3 py-1.5 rounded-lg bg-brand text-white disabled:opacity-40"
+            >
+              {salvando ? 'Salvando…' : 'Salvar'}
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="text-sm text-gray-400 py-4">Sem vendas registradas</div>
+      )}
+    </div>
+  )
+}
+
+function RecordesSemana() {
+  const [recordes, setRecordes] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [erro, setErro] = useState('')
+
+  const carregar = useCallback(async () => {
+    setLoading(true)
+    setErro('')
+    try {
+      const { data } = await api.get('/api/admin/relatorios/recordes')
+      setRecordes(data)
+    } catch {
+      setErro('Erro ao carregar recordes')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { carregar() }, [carregar])
+
+  function onSalvo(diaSemana, anotacao) {
+    setRecordes((prev) => prev.map((r) => (r.diaSemana === diaSemana ? { ...r, anotacao } : r)))
+  }
+
+  const porDia = new Map(recordes.map((r) => [r.diaSemana, r]))
+
+  return (
+    <div className="mt-5">
+      <div className="flex items-center gap-2 mb-1">
+        <span>🏆</span>
+        <h3 className="font-semibold text-gray-700 text-sm">Recordes por dia da semana</h3>
+      </div>
+      <p className="text-xs text-gray-400 mb-3">
+        Maior faturamento (Balcão + Delivery) de cada dia da semana. A anotação some quando um novo recorde é batido.
+      </p>
+      {loading ? (
+        <div className="text-center py-8 text-gray-400 text-sm">Carregando…</div>
+      ) : erro ? (
+        <div className="text-center py-8 text-red-400 text-sm">{erro}</div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {ORDEM_SEMANA.map((d) => porDia.get(d)).filter(Boolean).map((item) => (
+            <RecordeCard key={item.diaSemana} item={item} onSalvo={onSalvo} />
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -321,6 +431,8 @@ export default function Relatorios() {
           )}
         </div>
       </div>
+
+      <RecordesSemana />
     </div>
   )
 }

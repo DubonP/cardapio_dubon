@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import api from '../lib/api'
+import { diaSemanaDe, fmtDataCurta } from '../lib/recordes'
 
 const fmt = (v) => 'R$ ' + Number(v ?? 0).toFixed(2).replace('.', ',')
 
@@ -79,6 +80,51 @@ function fimSemana() {
   return d.toISOString().slice(0, 10)
 }
 
+// ─── Recorde do dia da semana (ao lado de "Vendas do dia") ───────────────────
+const NOMES_DIA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
+
+function RecordeDia({ data, totalVendas, recordes }) {
+  if (!recordes) return null
+  const dow = diaSemanaDe(data)
+  const slot = recordes.find((r) => r.diaSemana === dow)
+  if (!slot?.recorde) return null
+  const nome = NOMES_DIA[dow]
+
+  // Este dia é o recorde (bateu o anterior ou é o primeiro registro deste dia da semana)
+  if (slot.recorde.data === data) {
+    return (
+      <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2">
+        <p className="font-bold text-amber-700">🏆 {data === hoje() ? 'NOVO RECORDE!' : `Recorde de ${nome}!`}</p>
+        <p className="text-xs text-amber-600">
+          {slot.anterior
+            ? `Superou ${fmt(slot.anterior.total)} de ${fmtDataCurta(slot.anterior.data)}`
+            : `Maior ${nome} registrada`}
+        </p>
+      </div>
+    )
+  }
+
+  const pct = slot.recorde.total > 0 ? (totalVendas / slot.recorde.total) * 100 : 0
+  const falta = Math.max(0, slot.recorde.total - totalVendas)
+  return (
+    <div className="rounded-lg bg-gray-50 border border-gray-100 px-3 py-2">
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span className="text-gray-500">
+          🏆 Recorde de {nome}: <b className="text-gray-700">{fmt(slot.recorde.total)}</b> ({fmtDataCurta(slot.recorde.data)})
+        </span>
+        <span className="font-semibold text-gray-600">{pct.toFixed(0)}%</span>
+      </div>
+      <div className="h-2 bg-gray-200 rounded-full mt-1.5 overflow-hidden">
+        <div
+          className={`h-full rounded-full ${pct >= 90 ? 'bg-amber-500' : 'bg-emerald-500'}`}
+          style={{ width: `${Math.min(100, pct)}%` }}
+        />
+      </div>
+      <p className="text-xs text-gray-400 mt-1">Faltam {fmt(falta)}</p>
+    </div>
+  )
+}
+
 // ─── View Diária ─────────────────────────────────────────────────────────────
 function ViewDia() {
   const [data, setData] = useState(hoje())
@@ -86,9 +132,13 @@ function ViewDia() {
   const [loading, setLoading] = useState(false)
   const [erro, setErro] = useState('')
 
+  const [recordes, setRecordes] = useState(null)
+
   const carregar = useCallback(async () => {
     setLoading(true)
     setErro('')
+    // Recordes por dia da semana — se falhar, o caixa continua funcionando
+    api.get('/api/admin/relatorios/recordes').then((r) => setRecordes(r.data)).catch(() => setRecordes(null))
     try {
       const { data: res } = await api.get(`/api/admin/caixa/dia?data=${data}`)
       setResult(res)
@@ -271,6 +321,8 @@ function ViewDia() {
               <h4 className="font-semibold text-gray-700">Vendas do dia</h4>
               <span className="font-bold text-emerald-700 text-lg">{fmt(totalVendas)}</span>
             </div>
+
+            <RecordeDia data={data} totalVendas={totalVendas} recordes={recordes} />
 
             {/* PDV */}
             <div>
