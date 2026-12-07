@@ -10,6 +10,7 @@ import Relatorios from './pages/Relatorios'
 import Balcao from './pages/Balcao'
 import Caixa from './pages/Caixa'
 import Cartao from './pages/Cartao'
+import Encomendas from './pages/Encomendas'
 import { isAdmin } from './lib/auth'
 
 function RequireAdmin() {
@@ -25,6 +26,7 @@ export default function App() {
           <Route element={<Layout />}>
             <Route index element={<Navigate to="/pedidos" replace />} />
             <Route path="/pedidos" element={<Pedidos />} />
+            <Route path="/encomendas" element={<Encomendas />} />
             <Route path="/cardapio" element={<Cardapio />} />
             <Route path="/entregadores" element={<Entregadores />} />
             <Route path="/cartao" element={<Cartao />} />

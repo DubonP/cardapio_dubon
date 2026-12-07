@@ -183,12 +183,17 @@ function ViewDia() {
     return acc + (p.formaPagamento === 'DINHEIRO' ? Number(p.total) : 0)
   }, 0) || 0
 
+  const totalVendasEncomendas = result?.totalVendasEncomendas ?? 0
+  const dinheiroEncomendas = result?.encomendas?.reduce((acc, e) => {
+    return acc + (e.formaPagamento === 'DINHEIRO' ? Number(e.total) : 0)
+  }, 0) || 0
+
   const esperado = c && c.status === 'FECHADO'
     ? (() => {
         const movs = c.movimentacoes || []
         const saidas = movs.filter(m => m.tipo !== 'TROCO').reduce((a, m) => a + Number(m.valor), 0)
         const entradas = movs.filter(m => m.tipo === 'TROCO').reduce((a, m) => a + Number(m.valor), 0)
-        return Number(c.totalAbertura) + dinheiroPDV + dinheiroDelivery - saidas + entradas
+        return Number(c.totalAbertura) + dinheiroPDV + dinheiroDelivery + dinheiroEncomendas - saidas + entradas
       })()
     : null
 
@@ -391,6 +396,25 @@ function ViewDia() {
                     </div>
                   ))
                 })()}
+              </div>
+            )}
+
+            {/* Encomendas (entram no dia em que foram pagas/finalizadas) */}
+            {result.encomendas && result.encomendas.length > 0 && (
+              <div className="pt-2 border-t border-gray-100">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">📦 Encomendas</span>
+                  <span className="text-sm font-bold text-gray-700">{fmt(totalVendasEncomendas)}</span>
+                </div>
+                <p className="text-xs text-gray-400 mb-1">{result.encomendas.length} encomenda(s) paga(s) neste dia</p>
+                {result.encomendas.map((e) => (
+                  <div key={e.id} className="flex items-center justify-between text-sm">
+                    <span className="text-gray-400">
+                      #{e.numeroEncomenda} {e.clienteNome} · {{ DINHEIRO: '💵', MAQUINA: '💳', PIX: '📱' }[e.formaPagamento] || ''}
+                    </span>
+                    <span className="font-semibold text-gray-600">{fmt(e.total)}</span>
+                  </div>
+                ))}
               </div>
             )}
           </div>

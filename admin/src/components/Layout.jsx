@@ -4,6 +4,7 @@ import { isAdmin } from '../lib/auth'
 
 const NAV = [
   { to: '/pedidos',       icon: '📋', label: 'Pedidos',      adminOnly: false },
+  { to: '/encomendas',    icon: '📦', label: 'Encomendas',   adminOnly: false },
   { to: '/cardapio',      icon: '🍦', label: 'Cardápio',     adminOnly: false },
   { to: '/entregadores',  icon: '🛵', label: 'Entregadores', adminOnly: false },
   { to: '/cartao',        icon: '💳', label: 'Cartão',       adminOnly: false },

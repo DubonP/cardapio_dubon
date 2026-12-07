@@ -475,8 +475,8 @@ export default function Relatorios() {
       ) : !geral ? null : (
         <div className="space-y-5">
 
-          {/* 3 cards de resumo */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {/* Cards de resumo */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <StatCard
               label="Total Geral"
               value={fmt(geral.receitaGeral)}
@@ -495,6 +495,12 @@ export default function Relatorios() {
               value={fmt(geral.receitaDelivery)}
               sub={`${geral.totalDelivery} pedido${geral.totalDelivery !== 1 ? 's' : ''}`}
               icon="🛵"
+            />
+            <StatCard
+              label="Encomendas"
+              value={fmt(geral.receitaEncomendas)}
+              sub={`${geral.totalEncomendas ?? 0} paga${geral.totalEncomendas !== 1 ? 's' : ''} no período`}
+              icon="📦"
             />
           </div>
 
