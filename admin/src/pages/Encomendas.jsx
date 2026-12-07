@@ -45,8 +45,15 @@ function fmtQtd(quantidade, kilo) {
   return quantidade >= 1000 ? `${String(quantidade / 1000).replace('.', ',')}kg` : `${quantidade}g`
 }
 
+// Item do formulário: do cardápio ({ produtoId }) ou avulso, fora do catálogo ({ avulso, nome, preco })
+const itemParaApi = (i) => (i.avulso
+  ? { nomeAvulso: i.nome, precoAvulso: i.preco, quantidade: i.quantidade }
+  : { produtoId: i.produtoId, quantidade: i.quantidade })
+const chaveItem = (i) => (i.avulso ? `a:${i.nome}:${i.preco}:${i.quantidade}` : `${i.produtoId}:${i.quantidade}`)
+
 function nomeItem(item) {
   const cat = item.produto?.categoria?.nome
+  if (item.nomeAvulso) return item.nomeAvulso
   const nome = item.produto?.nome ?? '(produto removido)'
   return !isKiloItem(item) && cat ? `${cat} - ${nome}` : nome
 }
@@ -607,7 +614,7 @@ function EncomendaCard({ enc: e, mostrarData, highlighted, onFlags, onEdit, onPr
           <span className="text-gray-500">📞 {e.whatsappCliente}</span>
         </div>
         <p className="text-sm text-gray-600">
-          {e.itens.map((i) => `${fmtQtd(i.quantidade, isKiloItem(i))} ${i.produto?.nome ?? '(produto removido)'}`).join(' · ')}
+          {e.itens.map((i) => `${fmtQtd(i.quantidade, isKiloItem(i))} ${i.nomeAvulso ?? i.produto?.nome ?? '(produto removido)'}`).join(' · ')}
         </p>
         {isEntrega && e.rua && (
           <p className="text-sm text-gray-500">
@@ -740,22 +747,25 @@ function EncomendaForm({ encomenda, dataInicial, taxaPadrao, onClose, onSalvo })
       })
   const [itens, setItens] = useState(() => editando
     ? encomenda.itens
-        .filter((i) => i.produtoId)
-        .map((i) => ({
-          produtoId: i.produtoId,
-          nome: i.produto?.nome ?? '(produto removido)',
-          categoria: i.produto?.categoria?.nome ?? '',
-          kilo: isKiloItem(i),
-          quantidade: i.quantidade,
-          totalItem: Number(i.totalItem),
-        }))
+        .filter((i) => i.produtoId || i.nomeAvulso)
+        .map((i) => (i.nomeAvulso
+          ? { avulso: true, produtoId: null, nome: i.nomeAvulso, preco: Number(i.precoUnitario), categoria: '', kilo: false, quantidade: i.quantidade, totalItem: Number(i.totalItem) }
+          : {
+              produtoId: i.produtoId,
+              nome: i.produto?.nome ?? '(produto removido)',
+              categoria: i.produto?.categoria?.nome ?? '',
+              kilo: isKiloItem(i),
+              quantidade: i.quantidade,
+              totalItem: Number(i.totalItem),
+            }))
     : [])
   const [produtos, setProdutos] = useState([])
   const [novo, setNovo] = useState({ produtoId: '', qtd: '' })
+  const [avulso, setAvulso] = useState(null) // { nome, preco, qtd } quando o formulário de produto fora do catálogo está aberto
   const [precos, setPrecos] = useState(() => editando ? { subtotal: Number(encomenda.subtotal), erro: '' } : { subtotal: 0, erro: '' })
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
-  const itensOriginais = useRef(editando ? encomenda.itens.map((i) => `${i.produtoId}:${i.quantidade}`).join('|') : null)
+  const itensOriginais = useRef(editando ? itens.map(chaveItem).join('|') : null)
 
   useEffect(() => {
     api.get('/api/admin/produtos').then(({ data }) => setProdutos(data)).catch(() => {})
@@ -763,18 +773,18 @@ function EncomendaForm({ encomenda, dataInicial, taxaPadrao, onClose, onSalvo })
 
   // Prévia de preços pelo cardápio (na edição, mantém o preço combinado se os itens não mudaram)
   useEffect(() => {
-    const chave = itens.map((i) => `${i.produtoId}:${i.quantidade}`).join('|')
+    const chave = itens.map(chaveItem).join('|')
     if (itens.length === 0) { setPrecos({ subtotal: 0, erro: '' }); return }
     if (editando && chave === itensOriginais.current) {
       setPrecos({ subtotal: Number(encomenda.subtotal), erro: '' })
-      setItens((prev) => prev.map((it, idx) => ({ ...it, totalItem: Number(encomenda.itens.filter((x) => x.produtoId)[idx]?.totalItem ?? it.totalItem) })))
+      setItens((prev) => prev.map((it, idx) => ({ ...it, totalItem: Number(encomenda.itens.filter((x) => x.produtoId || x.nomeAvulso)[idx]?.totalItem ?? it.totalItem) })))
       return
     }
     let ativo = true
     const t = setTimeout(async () => {
       try {
         const { data } = await api.post('/api/admin/encomendas/precos', {
-          itens: itens.map((i) => ({ produtoId: i.produtoId, quantidade: i.quantidade })),
+          itens: itens.map(itemParaApi),
         })
         if (!ativo) return
         setPrecos({ subtotal: data.subtotal, erro: '' })
@@ -785,7 +795,7 @@ function EncomendaForm({ encomenda, dataInicial, taxaPadrao, onClose, onSalvo })
     }, 250)
     return () => { ativo = false; clearTimeout(t) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [itens.map((i) => `${i.produtoId}:${i.quantidade}`).join('|')])
+  }, [itens.map(chaveItem).join('|')])
 
   const set = (campo) => (ev) => setF((x) => ({ ...x, [campo]: ev.target.value }))
 
@@ -809,6 +819,23 @@ function EncomendaForm({ encomenda, dataInicial, taxaPadrao, onClose, onSalvo })
       }]
     })
     setNovo({ produtoId: '', qtd: '' })
+  }
+
+  // Produto fora do catálogo: nome e valor digitados
+  const adicionarAvulso = () => {
+    const nome = avulso.nome.trim()
+    const preco = Number(String(avulso.preco).replace(',', '.'))
+    const qtd = parseInt(avulso.qtd) || 1
+    if (!nome) { alert('Informe o nome do produto'); return }
+    if (!(preco > 0)) { alert('Informe o valor do produto'); return }
+    if (qtd <= 0) { alert('Informe a quantidade'); return }
+    const precoR = Math.round(preco * 100) / 100
+    setItens((prev) => {
+      const idx = prev.findIndex((i) => i.avulso && i.nome.toLowerCase() === nome.toLowerCase() && i.preco === precoR)
+      if (idx >= 0) return prev.map((i, k) => (k === idx ? { ...i, quantidade: i.quantidade + qtd, totalItem: precoR * (i.quantidade + qtd) } : i))
+      return [...prev, { avulso: true, produtoId: null, nome, preco: precoR, categoria: '', kilo: false, quantidade: qtd, totalItem: precoR * qtd }]
+    })
+    setAvulso(null)
   }
 
   const mudarQtd = (idx, delta) => setItens((prev) => prev.map((i, k) => {
@@ -858,7 +885,7 @@ function EncomendaForm({ encomenda, dataInicial, taxaPadrao, onClose, onSalvo })
       formaPagamento: f.formaPagamento,
       trocoPara: f.formaPagamento === 'DINHEIRO' && f.trocoPara !== '' ? parseFloat(f.trocoPara) : null,
       taxaEntrega: taxa,
-      itens: itens.map((i) => ({ produtoId: i.produtoId, quantidade: i.quantidade })),
+      itens: itens.map(itemParaApi),
     }
     try {
       const { data } = editando
@@ -940,9 +967,14 @@ function EncomendaForm({ encomenda, dataInicial, taxaPadrao, onClose, onSalvo })
           <label className="block text-xs font-medium text-gray-600 mb-2">Itens<span className="text-red-500"> *</span></label>
           <div className="space-y-1.5 mb-2">
             {itens.map((item, idx) => (
-              <div key={item.produtoId} className="bg-gray-50 rounded-lg px-3 py-2 flex items-center gap-2">
+              <div key={item.avulso ? `a-${idx}` : item.produtoId} className="bg-gray-50 rounded-lg px-3 py-2 flex items-center gap-2">
                 <span className="flex-1 text-sm text-gray-700 truncate">
                   {fmtQtd(item.quantidade, item.kilo)} {item.kilo || !item.categoria ? item.nome : `${item.categoria} - ${item.nome}`}
+                  {item.avulso && (
+                    <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wide bg-amber-100 text-amber-700 rounded px-1.5 py-0.5">
+                      fora do catálogo · {fmt(item.preco)} un
+                    </span>
+                  )}
                 </span>
                 <div className="flex items-center gap-1 shrink-0">
                   <button type="button" onClick={() => mudarQtd(idx, -1)} className="w-6 h-6 rounded bg-gray-200 text-gray-700 hover:bg-gray-300 text-sm font-bold leading-none">−</button>
@@ -990,6 +1022,53 @@ function EncomendaForm({ encomenda, dataInicial, taxaPadrao, onClose, onSalvo })
               + Adicionar
             </button>
           </div>
+
+          {avulso ? (
+            <div className="mt-2 p-2.5 rounded-lg border border-amber-200 bg-amber-50 flex gap-2 flex-wrap items-center">
+              <input
+                type="text"
+                autoFocus
+                value={avulso.nome}
+                onChange={(ev) => setAvulso((x) => ({ ...x, nome: ev.target.value }))}
+                onKeyDown={(ev) => ev.key === 'Enter' && adicionarAvulso()}
+                placeholder="Nome do produto"
+                maxLength={80}
+                className="flex-1 min-w-[10rem] border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
+              />
+              <input
+                type="text"
+                inputMode="decimal"
+                value={avulso.preco}
+                onChange={(ev) => setAvulso((x) => ({ ...x, preco: ev.target.value }))}
+                onKeyDown={(ev) => ev.key === 'Enter' && adicionarAvulso()}
+                placeholder="Valor un. (R$)"
+                className="w-28 border border-gray-300 rounded-lg px-2 py-1.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-brand"
+              />
+              <input
+                type="number"
+                min="1"
+                value={avulso.qtd}
+                onChange={(ev) => setAvulso((x) => ({ ...x, qtd: ev.target.value }))}
+                onKeyDown={(ev) => ev.key === 'Enter' && adicionarAvulso()}
+                placeholder="qtd (1)"
+                className="w-20 border border-gray-300 rounded-lg px-2 py-1.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-brand"
+              />
+              <button type="button" onClick={adicionarAvulso} className="px-3 py-1.5 text-sm rounded-lg bg-amber-500 text-white hover:bg-amber-600 shrink-0">
+                + Adicionar
+              </button>
+              <button type="button" onClick={() => setAvulso(null)} className="px-2 py-1.5 text-sm text-gray-500 hover:text-gray-700 shrink-0">
+                Cancelar
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setAvulso({ nome: '', preco: '', qtd: '' })}
+              className="mt-2 text-sm text-amber-700 hover:text-amber-800 font-medium"
+            >
+              + Produto fora do catálogo
+            </button>
+          )}
           {precos.erro && <p className="text-xs text-red-500 mt-1">{precos.erro}</p>}
         </div>
 
