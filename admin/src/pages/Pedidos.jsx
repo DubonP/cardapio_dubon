@@ -24,7 +24,7 @@ function showOrderNotification(pedido) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
   new Notification(`🍦 Novo pedido #${pedido.numeroDia}`, {
     body: `${pedido.clienteNome || 'Cliente'} · R$ ${Number(pedido.total).toFixed(2).replace('.', ',')}`,
-    icon: '/favicon.ico',
+    icon: '/admin/favicon.ico',
   })
 }
 

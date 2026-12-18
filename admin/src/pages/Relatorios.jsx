@@ -621,7 +621,7 @@ export default function Relatorios() {
                   width={36}
                 />
                 <Tooltip content={<ChartTooltip />} cursor={{ fill: '#f3f4f6' }} />
-                <Bar dataKey="receita" fill="#4a90d9" radius={[4, 4, 0, 0]} maxBarSize={grafico.length > 15 ? 20 : 48} />
+                <Bar dataKey="receita" fill="#047BC4" radius={[4, 4, 0, 0]} maxBarSize={grafico.length > 15 ? 20 : 48} />
               </BarChart>
             </ResponsiveContainer>
           )}

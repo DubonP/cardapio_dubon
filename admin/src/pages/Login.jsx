@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../lib/api'
+import logoAzul from '../assets/logo-dubon.svg'
 
 export default function Login() {
   const [senha, setSenha] = useState('')
@@ -29,8 +30,8 @@ export default function Login() {
     <div className="min-h-screen bg-brand flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-8">
         <div className="text-center mb-8">
-          <div className="text-5xl mb-3">🍦</div>
-          <h1 className="text-2xl font-bold text-brand">Dubon Admin</h1>
+          <img src={logoAzul} alt="Dubon" className="h-16 w-auto mx-auto mb-3" />
+          <h1 className="text-xl font-bold text-brand">Admin</h1>
           <p className="text-gray-500 text-sm mt-1">Painel Administrativo</p>
         </div>
 

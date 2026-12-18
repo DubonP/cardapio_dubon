@@ -10,6 +10,8 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: null,
       workbox: {
+        // inclui logo (svg) e ícones para funcionar offline
+        globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
         navigateFallback: '/pdv/index.html',
         navigateFallbackDenylist: [/^\/api\//],
       },
@@ -19,8 +21,8 @@ export default defineConfig({
         start_url: '/pdv/',
         scope: '/pdv/',
         display: 'standalone',
-        theme_color: '#24348B',
-        background_color: '#24348B',
+        theme_color: '#047BC4',
+        background_color: '#047BC4',
         icons: [
           { src: '/pdv/android-chrome-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: '/pdv/android-chrome-512x512.png', sizes: '512x512', type: 'image/png' },

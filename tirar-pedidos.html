@@ -12,9 +12,9 @@
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --yellow:      #FBCA0E;
-      --yellow-soft: #FFF3BF;
-      --blue:        #24348B;
+      --yellow:      #FFE64A;
+      --yellow-soft: #FFF7C4;
+      --blue:        #047BC4;
       --bg:          #FAFAF7;
       --ink:         #1A1F36;
       --sub:         #6B7180;
@@ -53,7 +53,7 @@
       display: flex; align-items: center; justify-content: center;
       flex-shrink: 0;
       border: 2px solid var(--blue);
-      box-shadow: 0 2px 10px -2px rgba(36,52,139,.15);
+      box-shadow: 0 2px 10px -2px rgba(4,123,196,.15);
     }
     .store-logo-text {
       font-family: 'Fredoka', system-ui;
@@ -243,7 +243,7 @@
       position: fixed; right: 18px; bottom: 24px; z-index: 40;
       height: 56px; min-width: 56px; border-radius: 999px;
       background: var(--blue); color: #fff; border: none;
-      box-shadow: 0 14px 30px -10px rgba(36,52,139,.55), 0 4px 12px rgba(0,0,0,.15);
+      box-shadow: 0 14px 30px -10px rgba(4,123,196,.55), 0 4px 12px rgba(0,0,0,.15);
       display: flex; align-items: center; gap: 10px;
       cursor: pointer; font-family: inherit;
       padding: 0 20px 0 16px; transition: all 0.2s;
@@ -293,7 +293,7 @@
       position: relative; flex-shrink: 0;
     }
     .item-hero-handle {
-      width: 36px; height: 4px; background: rgba(36,52,139,.2);
+      width: 36px; height: 4px; background: rgba(4,123,196,.2);
       border-radius: 2px; position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
     }
     .item-hero-close {
@@ -565,7 +565,7 @@
       }
       .item-row:hover:not(.item-row-disabled) {
         border-color: var(--blue) !important;
-        box-shadow: 0 0 0 1px var(--blue), 0 6px 18px -10px rgba(36,52,139,.2);
+        box-shadow: 0 0 0 1px var(--blue), 0 6px 18px -10px rgba(4,123,196,.2);
       }
       .item-list:has(.picole-row) {
         grid-template-columns: 1fr;
@@ -626,7 +626,7 @@
   <div class="store-card-wrap">
     <div class="store-card">
       <div class="store-row">
-        <div class="store-logo"><img src="assets/Logo.png" alt="Sorveteria Dubon" /></div>
+        <div class="store-logo"><img src="assets/logo-dubon.svg" alt="Sorveteria Dubon" /></div>
         <div>
           <div class="store-name">Sorveteria Dubon</div>
           <div class="store-tagline">Sorvete artesanal · desde 1991</div>
@@ -668,7 +668,7 @@
 
 <!-- Footer -->
 <footer>
-  <div class="footer-brand"><img src="assets/Logo.png" alt="Sorveteria Dubon" /></div>
+  <div class="footer-brand"><img src="assets/logo-dubon.svg" alt="Sorveteria Dubon" /></div>
   <div class="footer-tagline">Sorvetes · Desde 1991</div>
   <div class="footer-copy">© <script>document.write(new Date().getFullYear())</script> Sorveteria Dubon</div>
 </footer>
@@ -1467,7 +1467,7 @@
       itemsEl.innerHTML = `
         <div class="cart-empty">
           <div class="cart-empty-icon">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#24348B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#047BC4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M3 3h2l2.4 12.3a2 2 0 0 0 2 1.7h7.6a2 2 0 0 0 2-1.6L21 7H6.5"/>
               <circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/>
             </svg>

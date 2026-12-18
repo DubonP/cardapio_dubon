@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import { isAdmin } from '../lib/auth'
+import logoAmarelo from '../assets/logo-dubon-amarelo.svg'
 
 const NAV = [
   { to: '/pedidos',       icon: '📋', label: 'Pedidos',      adminOnly: false },
@@ -65,7 +66,7 @@ export default function Layout() {
       {/* ── Sidebar desktop ── */}
       <aside className="hidden lg:flex flex-col w-56 bg-brand min-h-screen fixed left-0 top-0 z-40">
         <div className="p-5 border-b border-white/10">
-          <div className="text-xl font-bold text-white">🍦 Dubon</div>
+          <img src={logoAmarelo} alt="Dubon" className="h-10 w-auto" />
           <div className="text-xs text-blue-300 mt-0.5">Painel Administrativo</div>
         </div>
         <nav className="flex-1 p-3">
@@ -96,7 +97,10 @@ export default function Layout() {
       <div className="flex-1 lg:ml-56 pb-20 lg:pb-0">
         {/* Header mobile */}
         <header className="lg:hidden bg-brand text-white px-4 py-3 flex items-center justify-between sticky top-0 z-30">
-          <div className="font-bold">🍦 Dubon Admin</div>
+          <div className="flex items-center gap-2">
+            <img src={logoAmarelo} alt="Dubon" className="h-7 w-auto" />
+            <span className="text-xs text-blue-200 font-medium">Admin</span>
+          </div>
           <div className="flex items-center gap-2">
             <button
               onClick={toggleDark}

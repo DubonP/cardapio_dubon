@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../lib/api'
+import logoAzul from '../assets/logo-dubon.svg'
 import { tentarSincronizar } from '../lib/offline/sync'
 
 export default function Login() {
@@ -29,8 +30,8 @@ export default function Login() {
     <div className="min-h-screen flex items-center justify-center bg-brand p-4">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-8">
         <div className="text-center mb-8">
-          <div className="text-5xl mb-3">🍦</div>
-          <h1 className="text-2xl font-bold text-brand">Dubon PDV</h1>
+          <img src={logoAzul} alt="Dubon" className="h-16 w-auto mx-auto mb-3" />
+          <h1 className="text-xl font-bold text-brand">PDV</h1>
           <p className="text-slate-500 text-sm mt-1">Ponto de Venda — Balcão</p>
         </div>
 

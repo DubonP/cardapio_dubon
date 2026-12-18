@@ -6,8 +6,8 @@ export default {
     extend: {
       colors: {
         brand: {
-          DEFAULT: '#1a2e5a',
-          light: '#4a90d9',
+          DEFAULT: '#047BC4',
+          light: '#2A95D8',
         },
       },
     },

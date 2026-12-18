@@ -4,6 +4,7 @@ import { getRole, clearRole, isPrincipal, ROLE_LABELS } from '../lib/offline/rol
 import { useOnlineStatus } from '../lib/offline/useOnlineStatus'
 import * as ops from '../lib/offline/operations'
 import SyncStatusBadge from '../components/SyncStatusBadge'
+import logoAmarelo from '../assets/logo-dubon-amarelo.svg'
 
 function fmt(valor) {
   return Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -437,9 +438,9 @@ export default function PDV() {
       {/* Header */}
       <header className="bg-brand text-white px-4 py-3 flex items-center justify-between shadow-md sticky top-0 z-10">
         <div className="flex items-center gap-2">
-          <span className="text-2xl">🍦</span>
+          <img src={logoAmarelo} alt="Dubon" className="h-8 w-auto" />
           <div>
-            <p className="font-bold text-base leading-tight">Dubon PDV</p>
+            <p className="font-bold text-base leading-tight">PDV</p>
             <p className="text-xs text-blue-200 leading-tight">
               Balcão · {dataHoje.diaSemanaAbrev} {dataHoje.dataStr}
               {' · '}
