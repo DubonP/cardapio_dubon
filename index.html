@@ -544,6 +544,42 @@
       font-family: inherit; color: var(--sub); cursor: pointer;
     }
 
+    /* ── Remover grupo de picolés no carrinho ── */
+    .cart-remove-btn {
+      background: #F4F4F0; border: none; border-radius: 10px; padding: 8px 12px;
+      font-size: 12px; font-weight: 700; color: #C0392B; cursor: pointer; font-family: inherit; flex-shrink: 0;
+    }
+
+    /* ── Diálogo (aviso / conferência do pedido) ── */
+    .dlg-backdrop {
+      position: fixed; inset: 0; z-index: 90; background: rgba(15, 18, 35, 0.55);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .dlg {
+      background: #fff; border-radius: 18px; width: 100%; max-width: 440px; max-height: 90vh;
+      display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+    }
+    .dlg-head { padding: 18px 20px 6px; font-size: 18px; font-weight: 700; color: var(--ink); letter-spacing: -0.3px; }
+    .dlg-body { padding: 6px 20px 14px; overflow-y: auto; font-size: 14px; color: var(--ink); line-height: 1.45; }
+    .dlg-foot { padding: 12px 20px 18px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border); }
+    .dlg-btn {
+      width: 100%; padding: 13px; border-radius: 12px; border: none; cursor: pointer;
+      font-size: 15px; font-weight: 700; font-family: inherit; background: #F4F4F0; color: var(--sub);
+    }
+    .dlg-btn.primario { background: var(--blue); color: #fff; }
+    .dlg-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .rev-grupo { padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .rev-grupo:last-child { border-bottom: none; }
+    .rev-cat { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; }
+    .rev-linha { display: flex; justify-content: space-between; font-size: 13px; color: var(--sub); margin-top: 3px; padding-left: 8px; }
+    .rev-obs { font-size: 12px; color: var(--sub); margin-top: 3px; padding-left: 8px; font-style: italic; }
+    .rev-info { margin-top: 10px; font-size: 13px; color: var(--sub); }
+    .rev-total { display: flex; justify-content: space-between; margin-top: 12px; font-size: 18px; font-weight: 800; }
+    .rev-aviso {
+      background: var(--yellow-soft); border-radius: 10px; padding: 8px 12px;
+      font-size: 12.5px; font-weight: 600; margin-bottom: 8px;
+    }
+
     /* ── Search empty state ── */
     .search-empty { padding: 60px 24px; text-align: center; background: #fff; }
     .search-empty-icon { font-size: 36px; margin-bottom: 10px; }
@@ -1672,13 +1708,26 @@
           <div class="cart-item-name">${item.saborLabel}</div>
           <div class="cart-item-detail">${item.categoria} · ${fmt(item.total)}</div>
         </div>
-        <div class="cart-item-ctrl">
+        ${item.tipo === 'picole'
+          ? `<button class="cart-remove-btn" data-remove-id="${item.id}">Remover</button>`
+          : `<div class="cart-item-ctrl">
           <button class="cart-ctrl-btn" data-action="dec" data-id="${item.id}">−</button>
           <span class="cart-ctrl-val">${qtyDisplay}</span>
           <button class="cart-ctrl-btn inc" data-action="inc" data-id="${item.id}">+</button>
-        </div>
+        </div>`}
       `;
       itemsEl.appendChild(div);
+    });
+
+    /* Picolés: só remover o grupo inteiro (para mudar, o cliente escolhe os sabores de novo) */
+    itemsEl.querySelectorAll('.cart-remove-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.dataset.removeId);
+        cart = cart.filter((i) => i.id !== id);
+        recalcularCarrinhoPicole();
+        updateAllPicoleSummaries();
+        updateCartUI();
+      });
     });
 
     itemsEl.querySelectorAll('.cart-ctrl-btn').forEach((btn) => {
@@ -1805,7 +1854,7 @@
   }
 
   /* ─── WhatsApp message ─── */
-  function buildWhatsAppMsg(nome) {
+  function buildWhatsAppMsg(nome, totalServidor) {
     let grandTotal = 0;
     let msg = `Olá Dubon! Meu pedido:\n\n👤 Nome: ${nome}\n\n`;
     cart.forEach((item) => {
@@ -1845,7 +1894,7 @@
         msg += `📱 *Pagamento: Pix pela chave*\n`;
       }
     }
-    const totalComTaxa = tipoEntrega === 'entrega' ? grandTotal + taxaEntrega : grandTotal;
+    const totalComTaxa = Number.isFinite(totalServidor) ? totalServidor : (tipoEntrega === 'entrega' ? grandTotal + taxaEntrega : grandTotal);
     msg += `\n💰 *Total: ${fmt(totalComTaxa)}*`;
     if (tipoEntrega === 'entrega' && taxaEntrega > 0) msg += ` _(inclui taxa ${fmt(taxaEntrega)})_`;
     if (formaPagamento === 'pix' && pixChave) {
@@ -1890,8 +1939,134 @@
     });
   }
 
+  /* ─── Diálogo simples (aviso / conferência) ─── */
+  function escHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // botoes: [{ label, primario, valor }] — resolve com o "valor" do botão clicado
+  function abrirDialogo(titulo, corpoHTML, botoes) {
+    return new Promise((resolve) => {
+      const bd = document.createElement('div');
+      bd.className = 'dlg-backdrop';
+      bd.innerHTML = `
+        <div class="dlg" role="dialog" aria-modal="true">
+          <div class="dlg-head">${titulo}</div>
+          <div class="dlg-body">${corpoHTML}</div>
+          <div class="dlg-foot">
+            ${botoes.map((b, i) => `<button class="dlg-btn${b.primario ? ' primario' : ''}" data-i="${i}">${b.label}</button>`).join('')}
+          </div>
+        </div>`;
+      document.body.appendChild(bd);
+      bd.querySelectorAll('.dlg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => { bd.remove(); resolve(botoes[Number(btn.dataset.i)].valor); });
+      });
+    });
+  }
+
+  /* ─── Picolés escolhidos que não foram adicionados ao pedido ─── */
+  function picolesPendentes() {
+    const pend = [];
+    cardapio.categorias.forEach((cat, idx) => {
+      if (cat.tipo !== 'picole') return;
+      const total = somaQty(picoleQty[idx]);
+      if (total > 0) pend.push({ idx, cat, total });
+    });
+    return pend;
+  }
+
+  async function verificarPicolesPendentes() {
+    const pend = picolesPendentes();
+    if (pend.length === 0) return true;
+    const lista = pend.map(({ idx, cat, total }) => {
+      const sabores = Object.entries(picoleQty[idx]).filter(([, q]) => q > 0).map(([n, q]) => `${q}× ${escHtml(n)}`).join(', ');
+      return `<div class="rev-grupo"><div class="rev-cat"><span>${escHtml(cat.nome)}</span><span>${total} un</span></div><div class="rev-linha"><span>${sabores}</span></div></div>`;
+    }).join('');
+    const escolha = await abrirDialogo(
+      'Picolés não adicionados',
+      `<p style="margin:0 0 6px">Você escolheu picolés mas <b>não clicou em "Adicionar ao pedido"</b>:</p>${lista}<p style="margin:10px 0 0">Deseja adicioná-los ao pedido?</p>`,
+      [
+        { label: 'Sim, adicionar ao pedido', primario: true, valor: 'adicionar' },
+        { label: 'Não, continuar sem eles', valor: 'ignorar' },
+        { label: 'Voltar', valor: 'voltar' },
+      ]
+    );
+    if (escolha === 'voltar') return false;
+    if (escolha === 'adicionar') pend.forEach(({ idx, cat }) => addPicoleToCart(idx, cat));
+    return true;
+  }
+
+  /* ─── Itens enviados ao servidor (1 linha por sabor) + referência ao item do carrinho ─── */
+  function montarItens() {
+    const itens = [];
+    const refs = [];
+    cart.forEach((item) => {
+      if (item.flavors) {
+        item.flavors.forEach((f) => {
+          itens.push({ produtoId: f.produtoId, quantidade: f.quantidade });
+          refs.push({ item, flavor: f });
+        });
+      } else {
+        itens.push({ produtoId: item.produtoId, quantidade: item.qty, observacao: item.note || null });
+        refs.push({ item, flavor: null });
+      }
+    });
+    return { itens, refs };
+  }
+
+  // Aplica no carrinho os valores calculados pelo servidor (fonte da verdade)
+  function aplicarPrecosServidor(linhas, refs) {
+    const totais = new Map();
+    linhas.forEach((l, i) => {
+      const ref = refs[i];
+      if (!ref) return;
+      const totalItem = Number(l.totalItem);
+      if (ref.flavor) { ref.flavor.preco = Number(l.precoUnitario); ref.flavor.total = totalItem; }
+      totais.set(ref.item, (totais.get(ref.item) || 0) + totalItem);
+    });
+    totais.forEach((total, item) => {
+      item.total = Number(total.toFixed(2));
+      if (item.tipo === 'kilo') return; // preço exibido continua por kg
+      item.preco = item.qty > 0 ? Number((item.total / item.qty).toFixed(2)) : item.preco;
+    });
+  }
+
+  function htmlConferencia(previa, mudou) {
+    const grupos = cart.map((item) => {
+      let linhas = '';
+      if (item.flavors) {
+        linhas = item.flavors.map((f) => `<div class="rev-linha"><span>${f.quantidade}× ${escHtml(f.nome)}</span><span>${fmt(f.total ?? 0)}</span></div>`).join('');
+      } else {
+        const q = item.tipo === 'kilo' ? `${item.qty}g` : `${item.qty}×`;
+        linhas = `<div class="rev-linha"><span>${q} ${escHtml(item.saborLabel)}</span><span>${fmt(item.total)}</span></div>`;
+        if (item.note) linhas += `<div class="rev-obs">Obs: ${escHtml(item.note)}</div>`;
+      }
+      const qtdCat = item.tipo === 'picole' ? `${item.qty} un · ` : '';
+      return `<div class="rev-grupo"><div class="rev-cat"><span>${item.emoji ? item.emoji + ' ' : ''}${escHtml(item.categoria)}</span><span>${qtdCat}${fmt(item.total)}</span></div>${linhas}</div>`;
+    }).join('');
+
+    let info = '';
+    if (tipoEntrega === 'retirada') {
+      info = '📍 Retirada na loja';
+    } else {
+      const rua = document.getElementById('inp-rua').value.trim();
+      const numero = document.getElementById('inp-numero').value.trim();
+      const bairro = document.getElementById('inp-bairro').value.trim();
+      const pag = { dinheiro: '💵 Dinheiro', maquina: '💳 Maquininha', pix: '📱 Pix' }[formaPagamento] || '';
+      info = `🛵 Entrega: ${escHtml(rua)}, Nº ${escHtml(numero)} — ${escHtml(bairro)}<br>${pag}`;
+    }
+    const taxa = previa.taxaEntrega > 0 ? `<div class="rev-linha" style="padding-left:0"><span>Taxa de entrega</span><span>${fmt(previa.taxaEntrega)}</span></div>` : '';
+    const aviso = mudou ? '<div class="rev-aviso">⚠️ Os valores foram atualizados conforme o cardápio. Confira abaixo.</div>' : '';
+
+    return `${aviso}<p style="margin:0 0 4px;color:var(--sub);font-size:13px">Confira se está tudo certo antes de finalizar:</p>
+      ${grupos}${taxa}
+      <div class="rev-info">${info}</div>
+      <div class="rev-total"><span>Total</span><span>${fmt(previa.total)}</span></div>`;
+  }
+
   /* ─── Finalizar pedido ─── */
   document.getElementById('send-btn').addEventListener('click', async () => {
+    if (!(await verificarPicolesPendentes())) return;
     if (cart.length === 0) { alert('Adicione itens ao pedido antes de enviar.'); return; }
 
     const nome = document.getElementById('inp-nome').value.trim();
@@ -1910,26 +2085,7 @@
       if (!formaPagamento) { alert('Selecione a forma de pagamento.'); return; }
     }
 
-    let trocoPara = null;
-    if (formaPagamento === 'dinheiro' && precisaTroco) {
-      const trocoRaw = document.getElementById('inp-troco').value.trim();
-      if (!trocoRaw) { alert('Informe o valor para o troco.'); return; }
-      const v = parseFloat(trocoRaw.replace(',', '.'));
-      if (isNaN(v) || v <= 0) { alert('Valor do troco inválido.'); return; }
-      const totalPedido = cart.reduce((s, i) => s + i.total, 0) + (tipoEntrega === 'entrega' ? taxaEntrega : 0);
-      if (v < totalPedido) { alert(`O troco precisa ser maior ou igual ao total (${fmt(totalPedido)}).`); return; }
-      trocoPara = v;
-    }
-
-    const itens = [];
-    cart.forEach((item) => {
-      if (item.flavors) {
-        item.flavors.forEach((f) => itens.push({ produtoId: f.produtoId, quantidade: f.quantidade }));
-      } else {
-        itens.push({ produtoId: item.produtoId, quantidade: item.qty, observacao: item.note || null });
-      }
-    });
-
+    const { itens, refs } = montarItens();
     const payload = {
       canal: 'SITE',
       tipoEntrega: tipoEntrega === 'entrega' ? 'ENTREGA' : 'RETIRADA',
@@ -1937,13 +2093,60 @@
       whatsappCliente: '55' + waRaw,
       rua: rua || null, numero: numero || null, bairro: bairro || null, referencia: referencia || null,
       formaPagamento: formaPagamento ? formaPagamento.toUpperCase() : 'DINHEIRO',
-      trocoPara,
+      trocoPara: null,
       itens,
     };
 
     const btn = document.getElementById('send-btn');
-    btn.disabled = true; btn.textContent = 'Enviando…';
+    const resetBtn = () => { btn.disabled = false; btn.textContent = 'Finalizar Pedido'; };
+    btn.disabled = true; btn.textContent = 'Calculando…';
 
+    // 1) Valores calculados pelo servidor, para o cliente conferir
+    let previa;
+    try {
+      const res = await fetch(API_URL + '/api/pedidos/previa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      previa = await res.json();
+      if (!res.ok) { alert(previa.error || 'Erro ao calcular o pedido. Tente novamente.'); resetBtn(); return; }
+    } catch {
+      alert('Não foi possível conectar ao servidor. Verifique sua conexão.'); resetBtn(); return;
+    }
+
+    const totalAntes = cart.reduce((s, i) => s + i.total, 0);
+    aplicarPrecosServidor(previa.itens, refs);
+    const subtotalServidor = Number(previa.subtotal);
+    const mudou = Math.abs(totalAntes - subtotalServidor) > 0.009;
+    updateCartUI();
+
+    // Troco: valida com o total do servidor
+    let trocoPara = null;
+    if (formaPagamento === 'dinheiro' && precisaTroco && tipoEntrega === 'entrega') {
+      const trocoRaw = document.getElementById('inp-troco').value.trim();
+      if (!trocoRaw) { alert('Informe o valor para o troco.'); resetBtn(); return; }
+      const v = parseFloat(trocoRaw.replace(',', '.'));
+      if (isNaN(v) || v <= 0) { alert('Valor do troco inválido.'); resetBtn(); return; }
+      if (v < Number(previa.total)) { alert(`O troco precisa ser maior ou igual ao total (${fmt(previa.total)}).`); resetBtn(); return; }
+      trocoPara = v;
+    }
+    payload.trocoPara = trocoPara;
+
+    // 2) Conferência pelo cliente
+    resetBtn();
+    const ok = await abrirDialogo(
+      'Confira seu pedido',
+      htmlConferencia({ taxaEntrega: Number(previa.taxaEntrega), total: Number(previa.total) }, mudou),
+      [
+        { label: 'Confirmar e finalizar', primario: true, valor: true },
+        { label: 'Voltar e corrigir', valor: false },
+      ]
+    );
+    if (!ok) return;
+
+    // 3) Envia o pedido
+    btn.disabled = true; btn.textContent = 'Enviando…';
     const nomeParaWA = nome;
     try {
       const res = await fetch(API_URL + '/api/pedidos', {
@@ -1953,13 +2156,16 @@
       });
       const data = await res.json();
       if (!res.ok) { alert(data.error || 'Erro ao enviar pedido. Tente novamente.'); return; }
-      const waMsg = buildWhatsAppMsg(nomeParaWA);
+      // Mensagem do WhatsApp com os valores exatamente como foram registrados
+      const registrados = [...(data.itens || [])].sort((a, b) => a.id - b.id);
+      if (registrados.length === refs.length) aplicarPrecosServidor(registrados, refs);
+      const waMsg = buildWhatsAppMsg(nomeParaWA, Number(data.total));
       mostrarConfirmacao(waMsg);
       cart = []; updateCartUI();
     } catch {
       alert('Não foi possível conectar ao servidor. Verifique sua conexão.');
     } finally {
-      btn.disabled = false; btn.textContent = 'Finalizar Pedido';
+      resetBtn();
     }
   });
 

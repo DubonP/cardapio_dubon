@@ -193,9 +193,33 @@ export default function Pedidos() {
   const [editItens, setEditItens] = useState([])
   const [editSaving, setEditSaving] = useState(false)
   const [produtos, setProdutos] = useState([])
-  const [newItem, setNewItem] = useState({ produtoId: '', qtd: 1, preco: '' })
+  const [newItem, setNewItem] = useState({ produtoId: '', qtd: 1 })
+  // Preços dos itens em edição: sempre calculados pelo servidor (cardápio + faixa de picolé)
+  const [editPrecos, setEditPrecos] = useState({ itens: [], subtotal: 0, erro: '', carregando: false })
   const [highlightId, setHighlightId] = useState(null)
   const prevOrderIds = useRef(null)
+
+  const chaveEditItens = editItens.map((i) => `${i.produtoId}:${i.quantidade}`).join('|')
+  useEffect(() => {
+    if (!editModal || editItens.length === 0) {
+      setEditPrecos({ itens: [], subtotal: 0, erro: '', carregando: false })
+      return
+    }
+    let ativo = true
+    setEditPrecos((p) => ({ ...p, carregando: true, erro: '' }))
+    const t = setTimeout(async () => {
+      try {
+        const { data } = await api.post('/api/admin/pedidos/precos', {
+          itens: editItens.map((i) => ({ produtoId: i.produtoId, quantidade: i.quantidade })),
+        })
+        if (ativo) setEditPrecos({ itens: data.itens, subtotal: data.subtotal, erro: '', carregando: false })
+      } catch (err) {
+        if (ativo) setEditPrecos({ itens: [], subtotal: 0, erro: err.response?.data?.error || 'Erro ao calcular preços', carregando: false })
+      }
+    }, 250)
+    return () => { ativo = false; clearTimeout(t) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editModal, chaveEditItens])
 
   const fetchPedidos = useCallback(async () => {
     try {
@@ -291,10 +315,9 @@ export default function Pedidos() {
       nome:          i.produto?.nome ?? '(produto removido)',
       tipo:          i.produto?.categoria?.tipo,
       quantidade:    i.quantidade,
-      precoUnitario: Number(i.precoUnitario),
       observacao:    i.observacao || '',
     })))
-    setNewItem({ produtoId: '', qtd: 1, preco: '' })
+    setNewItem({ produtoId: '', qtd: 1 })
     if (produtos.length === 0) {
       api.get('/api/admin/produtos').then(({ data }) => setProdutos(data)).catch(() => {})
     }
@@ -309,17 +332,9 @@ export default function Pedidos() {
       nome:          prod.nome,
       tipo:          prod.categoria?.tipo,
       quantidade:    Math.max(1, parseInt(newItem.qtd) || 1),
-      precoUnitario: parseFloat(newItem.preco) || 0,
       observacao:    '',
     }])
-    setNewItem({ produtoId: '', qtd: 1, preco: '' })
-  }
-
-  const calcPrecoDefault = (prod) => {
-    if (!prod) return ''
-    const isKilo = prod.categoria?.tipo === 'KILO'
-    const v = isKilo ? Number(prod.categoria?.precoKilo || 0) / 10 : Number(prod.preco || 0)
-    return v > 0 ? String(v) : ''
+    setNewItem({ produtoId: '', qtd: 1 })
   }
 
   const removeEditItem = (idx) =>
@@ -336,6 +351,7 @@ export default function Pedidos() {
   const handleEdit = async () => {
     if (!editModal) return
     if (editItens.length === 0) { alert('O pedido deve ter ao menos 1 item'); return }
+    if (editPrecos.erro) { alert(editPrecos.erro); return }
     setEditSaving(true)
     try {
       await api.patch(`/api/admin/pedidos/${editModal.id}`, {
@@ -354,7 +370,6 @@ export default function Pedidos() {
         itens: editItens.map((i) => ({
           produtoId:     i.produtoId,
           quantidade:    i.quantidade,
-          precoUnitario: i.precoUnitario,
           observacao:    i.observacao || null,
         })),
       })
@@ -595,7 +610,7 @@ export default function Pedidos() {
                         >+</button>
                       </div>
                       <span className="text-sm font-medium text-gray-700 w-20 text-right shrink-0">
-                        {fmt(item.quantidade * item.precoUnitario)}
+                        {editPrecos.carregando ? '…' : fmt(editPrecos.itens[idx]?.totalItem ?? 0)}
                       </span>
                       <button
                         type="button"
@@ -625,8 +640,7 @@ export default function Pedidos() {
                 <select
                   value={newItem.produtoId}
                   onChange={(e) => {
-                    const prod = produtos.find((p) => p.id === parseInt(e.target.value))
-                    setNewItem((f) => ({ ...f, produtoId: e.target.value, preco: calcPrecoDefault(prod) }))
+                    setNewItem((f) => ({ ...f, produtoId: e.target.value }))
                   }}
                   className="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
                 >
@@ -645,15 +659,6 @@ export default function Pedidos() {
                   className="w-14 border border-gray-300 rounded-lg px-2 py-1.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-brand"
                   placeholder="Qtd"
                 />
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={newItem.preco}
-                  onChange={(e) => setNewItem((f) => ({ ...f, preco: e.target.value }))}
-                  className="w-24 border border-gray-300 rounded-lg px-2 py-1.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-brand"
-                  placeholder="R$ preço"
-                />
                 <button
                   type="button"
                   onClick={addEditItem}
@@ -667,10 +672,12 @@ export default function Pedidos() {
               {editItens.length > 0 && (
                 <div className="flex justify-end mt-2 text-sm text-gray-500">
                   Subtotal: <strong className="ml-1 text-gray-700">
-                    {fmt(editItens.reduce((s, i) => s + i.quantidade * i.precoUnitario, 0))}
+                    {editPrecos.carregando ? '…' : fmt(editPrecos.subtotal)}
                   </strong>
                 </div>
               )}
+              {editPrecos.erro && <p className="text-xs text-red-500 mt-1 text-right">{editPrecos.erro}</p>}
+              <p className="text-[11px] text-gray-400 mt-1 text-right">Preços calculados pelo cardápio (picolés pela faixa do total do pedido).</p>
             </div>
 
             {/* Pagamento */}
