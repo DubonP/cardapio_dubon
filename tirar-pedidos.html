@@ -449,6 +449,23 @@
     }
     #novo-pedido-btn:hover { opacity: 0.9; }
 
+    /* ── Aviso (substitui o alert do navegador) ── */
+    .dlg-backdrop {
+      position: fixed; inset: 0; z-index: 90; background: rgba(15, 18, 35, 0.55);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .dlg {
+      background: #fff; border-radius: 18px; width: 100%; max-width: 440px; max-height: 90vh;
+      display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+    }
+    .dlg-head { padding: 18px 20px 6px; font-size: 18px; font-weight: 700; color: var(--ink); letter-spacing: -0.3px; }
+    .dlg-body { padding: 6px 20px 14px; overflow-y: auto; font-size: 14px; color: var(--ink); line-height: 1.45; }
+    .dlg-foot { padding: 12px 20px 18px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border); }
+    .dlg-btn {
+      width: 100%; padding: 13px; border-radius: 12px; border: none; cursor: pointer;
+      font-size: 15px; font-weight: 700; font-family: inherit; background: var(--blue); color: #fff;
+    }
+
     /* ── Search empty state ── */
     .search-empty { padding: 60px 24px; text-align: center; background: #fff; }
     .search-empty-icon { font-size: 36px; margin-bottom: 10px; }
@@ -770,6 +787,21 @@
 
 <script>
 (async () => {
+  /* ─── Aviso no estilo do site (substitui o alert do navegador) ─── */
+  function escHtml(t) {
+    return String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function avisar(mensagem, titulo = 'Atenção') {
+    return new Promise((resolve) => {
+      const bd = document.createElement('div');
+      bd.className = 'dlg-backdrop';
+      bd.innerHTML = '<div class="dlg" role="alertdialog" aria-modal="true"><div class="dlg-head">⚠️ ' + escHtml(titulo) + '</div>' +
+        '<div class="dlg-body"><p style="margin:4px 0 0;font-size:15px">' + escHtml(mensagem) + '</p></div>' +
+        '<div class="dlg-foot"><button class="dlg-btn">Entendi</button></div></div>';
+      document.body.appendChild(bd);
+      bd.querySelector('.dlg-btn').addEventListener('click', () => { bd.remove(); resolve(true); });
+    });
+  }
   const API_URL = 'https://backdubon-production.up.railway.app';
 
   /* ─── Helpers ─── */
@@ -1035,7 +1067,7 @@
       const preco = (prod.preco ? parseFloat(prod.preco) : null) || cat.preco_unico;
 
       if (cat.tipoOriginal === 'taca' && prod.temSabores && itemSheetFlavors.length === 0) {
-        alert('Selecione ao menos 1 sabor.');
+        avisar('Selecione ao menos 1 sabor.');
         return;
       }
 
@@ -1075,7 +1107,7 @@
   function addPicoleToCart(catIdx, cat) {
     const qtyMap = picoleQty[catIdx];
     const total = somaQty(qtyMap);
-    if (total === 0) { alert('Selecione ao menos um picolé.'); return; }
+    if (total === 0) { avisar('Selecione ao menos um picolé.'); return; }
 
     const preco = precoEfetivoPicole(catIdx, cat);
     const flavors = Object.entries(qtyMap)
@@ -1652,7 +1684,7 @@
 
   /* ─── Registrar pedido ─── */
   document.getElementById('send-btn').addEventListener('click', async () => {
-    if (cart.length === 0) { alert('Adicione itens ao pedido antes de registrar.'); return; }
+    if (cart.length === 0) { avisar('Adicione itens ao pedido antes de registrar.'); return; }
 
     const nome = document.getElementById('inp-nome').value.trim();
     const waRaw = document.getElementById('inp-whatsapp').value.replace(/\D/g, '');
@@ -1663,19 +1695,19 @@
       numero    = document.getElementById('inp-numero').value.trim();
       bairro    = document.getElementById('inp-bairro').value.trim();
       referencia = document.getElementById('inp-referencia').value.trim();
-      if (!rua)    { alert('Informe a rua para entrega.'); return; }
-      if (!numero) { alert('Informe o número para entrega.'); return; }
-      if (!formaPagamento) { alert('Selecione a forma de pagamento.'); return; }
+      if (!rua)    { avisar('Informe a rua para entrega.'); return; }
+      if (!numero) { avisar('Informe o número para entrega.'); return; }
+      if (!formaPagamento) { avisar('Selecione a forma de pagamento.'); return; }
     }
 
     let trocoPara = null;
     if (formaPagamento === 'dinheiro' && precisaTroco) {
       const trocoRaw = document.getElementById('inp-troco').value.trim();
-      if (!trocoRaw) { alert('Informe o valor para o troco.'); return; }
+      if (!trocoRaw) { avisar('Informe o valor para o troco.'); return; }
       const v = parseFloat(trocoRaw.replace(',', '.'));
-      if (isNaN(v) || v <= 0) { alert('Valor do troco inválido.'); return; }
+      if (isNaN(v) || v <= 0) { avisar('Valor do troco inválido.'); return; }
       const totalPedido = cart.reduce((s, i) => s + i.total, 0) + (tipoEntrega === 'entrega' ? taxaEntrega : 0);
-      if (v < totalPedido) { alert(`O troco precisa ser maior ou igual ao total (${fmt(totalPedido)}).`); return; }
+      if (v < totalPedido) { avisar(`O troco precisa ser maior ou igual ao total (${fmt(totalPedido)}).`); return; }
       trocoPara = v;
     }
 
@@ -1709,11 +1741,11 @@
         body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!res.ok) { alert(data.error || 'Erro ao registrar pedido. Tente novamente.'); return; }
+      if (!res.ok) { avisar(data.error || 'Erro ao registrar pedido. Tente novamente.'); return; }
       mostrarConfirmacao(data.id);
       cart = []; updateCartUI();
     } catch {
-      alert('Não foi possível conectar ao servidor. Verifique sua conexão.');
+      avisar('Não foi possível conectar ao servidor. Verifique sua conexão.');
     } finally {
       btn.disabled = false; btn.textContent = 'Registrar Pedido';
     }

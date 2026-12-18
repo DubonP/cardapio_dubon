@@ -234,6 +234,8 @@ export default function Cardapio() {
         )}
       </div>
 
+      <ProdutosDesativados cats={cats} onAtivar={(catId, prod) => toggleProd(catId, prod)} />
+
       <div className="space-y-4">
         {cats.map(cat => (
           <CatCard
@@ -287,6 +289,61 @@ export default function Cardapio() {
             setPrecoModal(null)
           }}
         />
+      )}
+    </div>
+  )
+}
+
+// ── Produtos desativados (acesso rápido para reativar) ───────────
+function ProdutosDesativados({ cats, onAtivar }) {
+  const [aberto, setAberto] = useState(true)
+  const lista = []
+  for (const cat of cats) {
+    for (const prod of cat.produtos || []) {
+      if (!prod.disponivel) lista.push({ cat, prod })
+    }
+  }
+
+  if (lista.length === 0) {
+    return (
+      <div className="mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 font-medium">
+        ✅ Todos os produtos estão ativos
+      </div>
+    )
+  }
+
+  return (
+    <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 shadow-sm">
+      <button
+        onClick={() => setAberto((a) => !a)}
+        className="w-full flex items-center justify-between px-4 py-3 text-left"
+      >
+        <span className="font-semibold text-amber-800">
+          ⏸️ Produtos desativados <span className="ml-1 bg-amber-200 text-amber-900 text-xs font-bold rounded-full px-2 py-0.5">{lista.length}</span>
+        </span>
+        <span className="text-amber-700 text-sm">{aberto ? 'Esconder ▲' : 'Mostrar ▼'}</span>
+      </button>
+      {aberto && (
+        <div className="border-t border-amber-200 divide-y divide-amber-100">
+          {lista.map(({ cat, prod }) => (
+            <div key={prod.id} className="flex items-center gap-3 px-4 py-2">
+              <div className="flex-1 min-w-0">
+                <span className="text-sm font-medium text-gray-800">{prod.nome}</span>
+                {prod.tamanho && <span className="ml-1.5 text-xs text-gray-500">{prod.tamanho}</span>}
+                <span className="ml-2 text-xs text-gray-500">{cat.emoji ? `${cat.emoji} ` : ''}{cat.nome}</span>
+                {!cat.ativo && (
+                  <span className="ml-2 text-[11px] font-semibold bg-gray-200 text-gray-600 rounded px-1.5 py-0.5">categoria também desativada</span>
+                )}
+              </div>
+              <button
+                onClick={() => onAtivar(cat.id, prod)}
+                className="shrink-0 px-3 py-1.5 text-sm font-semibold rounded-lg bg-green-600 text-white hover:bg-green-700"
+              >
+                Ativar
+              </button>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   )

@@ -1233,7 +1233,7 @@
 
       // Validar sabores obrigatórios na taça
       if (cat.tipoOriginal === 'taca' && prod.temSabores && itemSheetFlavors.length === 0) {
-        alert('Selecione ao menos 1 sabor.');
+        avisar('Selecione ao menos 1 sabor.');
         return;
       }
 
@@ -1274,7 +1274,7 @@
   function addPicoleToCart(catIdx, cat) {
     const qtyMap = picoleQty[catIdx];
     const total = somaQty(qtyMap);
-    if (total === 0) { alert('Selecione ao menos um picolé.'); return; }
+    if (total === 0) { avisar('Selecione ao menos um picolé.'); return; }
 
     const preco = precoEfetivoPicole(catIdx, cat);
     const flavors = Object.entries(qtyMap)
@@ -1964,6 +1964,15 @@
     });
   }
 
+  // Aviso no mesmo estilo da conferência do pedido (substitui o alert do navegador)
+  function avisar(mensagem, titulo = 'Atenção') {
+    return abrirDialogo(
+      '⚠️ ' + escHtml(titulo),
+      '<p style="margin:4px 0 0;font-size:15px">' + escHtml(mensagem) + '</p>',
+      [{ label: 'Entendi', primario: true, valor: true }]
+    );
+  }
+
   /* ─── Picolés escolhidos que não foram adicionados ao pedido ─── */
   function picolesPendentes() {
     const pend = [];
@@ -2067,11 +2076,11 @@
   /* ─── Finalizar pedido ─── */
   document.getElementById('send-btn').addEventListener('click', async () => {
     if (!(await verificarPicolesPendentes())) return;
-    if (cart.length === 0) { alert('Adicione itens ao pedido antes de enviar.'); return; }
+    if (cart.length === 0) { avisar('Adicione itens ao pedido antes de enviar.'); return; }
 
     const nome = document.getElementById('inp-nome').value.trim();
     const waRaw = document.getElementById('inp-whatsapp').value.replace(/\D/g, '');
-    if (!waRaw || waRaw.length < 10) { alert('Informe seu WhatsApp com DDD (só números, ex: 17991234567).'); return; }
+    if (!waRaw || waRaw.length < 10) { avisar('Informe seu WhatsApp com DDD (só números, ex: 17991234567).'); return; }
 
     let rua = '', numero = '', bairro = '', referencia = '';
     if (tipoEntrega === 'entrega') {
@@ -2079,10 +2088,10 @@
       numero    = document.getElementById('inp-numero').value.trim();
       bairro    = document.getElementById('inp-bairro').value.trim();
       referencia = document.getElementById('inp-referencia').value.trim();
-      if (!rua)    { alert('Informe a rua para entrega.'); return; }
-      if (!numero) { alert('Informe o número para entrega.'); return; }
-      if (!bairro) { alert('Informe o bairro para entrega.'); return; }
-      if (!formaPagamento) { alert('Selecione a forma de pagamento.'); return; }
+      if (!rua)    { avisar('Informe a rua para entrega.'); return; }
+      if (!numero) { avisar('Informe o número para entrega.'); return; }
+      if (!bairro) { avisar('Informe o bairro para entrega.'); return; }
+      if (!formaPagamento) { avisar('Selecione a forma de pagamento.'); return; }
     }
 
     const { itens, refs } = montarItens();
@@ -2110,9 +2119,9 @@
         body: JSON.stringify(payload),
       });
       previa = await res.json();
-      if (!res.ok) { alert(previa.error || 'Erro ao calcular o pedido. Tente novamente.'); resetBtn(); return; }
+      if (!res.ok) { avisar(previa.error || 'Erro ao calcular o pedido. Tente novamente.'); resetBtn(); return; }
     } catch {
-      alert('Não foi possível conectar ao servidor. Verifique sua conexão.'); resetBtn(); return;
+      avisar('Não foi possível conectar ao servidor. Verifique sua conexão.'); resetBtn(); return;
     }
 
     const totalAntes = cart.reduce((s, i) => s + i.total, 0);
@@ -2125,10 +2134,10 @@
     let trocoPara = null;
     if (formaPagamento === 'dinheiro' && precisaTroco && tipoEntrega === 'entrega') {
       const trocoRaw = document.getElementById('inp-troco').value.trim();
-      if (!trocoRaw) { alert('Informe o valor para o troco.'); resetBtn(); return; }
+      if (!trocoRaw) { avisar('Informe o valor para o troco.'); resetBtn(); return; }
       const v = parseFloat(trocoRaw.replace(',', '.'));
-      if (isNaN(v) || v <= 0) { alert('Valor do troco inválido.'); resetBtn(); return; }
-      if (v < Number(previa.total)) { alert(`O troco precisa ser maior ou igual ao total (${fmt(previa.total)}).`); resetBtn(); return; }
+      if (isNaN(v) || v <= 0) { avisar('Valor do troco inválido.'); resetBtn(); return; }
+      if (v < Number(previa.total)) { avisar(`O troco precisa ser maior ou igual ao total (${fmt(previa.total)}).`); resetBtn(); return; }
       trocoPara = v;
     }
     payload.trocoPara = trocoPara;
@@ -2155,7 +2164,7 @@
         body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!res.ok) { alert(data.error || 'Erro ao enviar pedido. Tente novamente.'); return; }
+      if (!res.ok) { avisar(data.error || 'Erro ao enviar pedido. Tente novamente.'); return; }
       // Mensagem do WhatsApp com os valores exatamente como foram registrados
       const registrados = [...(data.itens || [])].sort((a, b) => a.id - b.id);
       if (registrados.length === refs.length) aplicarPrecosServidor(registrados, refs);
@@ -2163,7 +2172,7 @@
       mostrarConfirmacao(waMsg);
       cart = []; updateCartUI();
     } catch {
-      alert('Não foi possível conectar ao servidor. Verifique sua conexão.');
+      avisar('Não foi possível conectar ao servidor. Verifique sua conexão.');
     } finally {
       resetBtn();
     }
