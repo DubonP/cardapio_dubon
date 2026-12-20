@@ -92,6 +92,18 @@ const FILTROS_STATUS = [
   { key: 'cancelado',  label: 'Cancelado' },
 ]
 
+const FILTROS_SEPARADO = [
+  { key: '',    label: 'Separados e não separados' },
+  { key: 'sim', label: '📦 Só separados' },
+  { key: 'nao', label: '⏳ Só não separados' },
+]
+
+function passaSeparado(e, filtro) {
+  if (filtro === 'sim') return !!e.separado
+  if (filtro === 'nao') return !e.separado
+  return true
+}
+
 function passaFiltro(e, filtro) {
   if (!filtro) return true
   if (filtro === 'aberto') return !e.finalizado && !e.cancelado
@@ -189,6 +201,7 @@ export default function Encomendas() {
   const [dia, setDia] = useState({ titulo: '', taxaPadrao: 0, encomendas: [] })
   const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState('')
+  const [separadoFilter, setSeparadoFilter] = useState('')
   const [busca, setBusca] = useState('')
   const [resultadosBusca, setResultadosBusca] = useState(null)
   const [atrasadas, setAtrasadas] = useState([])
@@ -300,7 +313,7 @@ export default function Encomendas() {
 
   const modoBusca = resultadosBusca !== null
   const base = modoBusca ? resultadosBusca : dia.encomendas
-  const lista = ordenar(base.filter((e) => passaFiltro(e, statusFilter)), modoBusca)
+  const lista = ordenar(base.filter((e) => passaFiltro(e, statusFilter) && passaSeparado(e, separadoFilter)), modoBusca)
   const ativasDia = dia.encomendas.filter((e) => !e.cancelado)
   const sidebar = [...dia.encomendas].sort((a, b) => a.horaEntrega.localeCompare(b.horaEntrega) || a.numeroEncomenda - b.numeroEncomenda)
 
@@ -368,6 +381,13 @@ export default function Encomendas() {
             className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
           >
             {FILTROS_STATUS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+          </select>
+          <select
+            value={separadoFilter}
+            onChange={(e) => setSeparadoFilter(e.target.value)}
+            className={`border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand ${separadoFilter ? 'border-teal-500 bg-teal-50 text-teal-800 font-medium' : 'border-gray-300'}`}
+          >
+            {FILTROS_SEPARADO.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
           </select>
         </div>
 
@@ -448,7 +468,7 @@ export default function Encomendas() {
                   onClick={() => scrollTo(e.id)}
                   className={`w-full text-left text-sm px-2 py-1.5 rounded-lg border-2 font-medium truncate hover:brightness-95 ${STATUS_COR[statusEncomenda(e)].side}`}
                 >
-                  <span className="font-bold">{e.numeroEncomenda}</span> - {e.horaEntrega} - {e.clienteNome}
+                  {e.separado && <span title="Separado">📦 </span>}<span className="font-bold">{e.numeroEncomenda}</span> - {e.horaEntrega} - {e.clienteNome}
                 </button>
               </li>
             ))}
@@ -594,6 +614,18 @@ function EncomendaCard({ enc: e, mostrarData, highlighted, onFlags, onEdit, onPr
             />
             Pago
           </label>
+          <button
+            type="button"
+            onClick={() => onFlags({ separado: !e.separado })}
+            title={e.separado ? 'Clique para marcar como NÃO separado' : 'Clique quando a encomenda estiver separada'}
+            className={`text-xs font-bold px-2.5 py-1 rounded-full border-2 transition-colors ${
+              e.separado
+                ? 'bg-teal-600 border-teal-600 text-white hover:bg-teal-700'
+                : 'bg-white/80 border-dashed border-gray-400 text-gray-500 hover:border-teal-500 hover:text-teal-700'
+            }`}
+          >
+            {e.separado ? '📦 Separado ✓' : '⏳ Não separado'}
+          </button>
         </div>
         <div className="flex flex-col items-end gap-0.5 shrink-0">
           <span className="font-bold text-brand">{fmt(e.total)}</span>

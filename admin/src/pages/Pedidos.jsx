@@ -192,6 +192,8 @@ export default function Pedidos() {
   const [editForm, setEditForm] = useState({})
   const [editItens, setEditItens] = useState([])
   const [editSaving, setEditSaving] = useState(false)
+  // Valor final digitado ('' = usar o valor calculado pelo cardápio + taxa)
+  const [editTotal, setEditTotal] = useState('')
   const [produtos, setProdutos] = useState([])
   const [newItem, setNewItem] = useState({ produtoId: '', qtd: 1 })
   // Preços dos itens em edição: sempre calculados pelo servidor (cardápio + faixa de picolé)
@@ -310,6 +312,7 @@ export default function Pedidos() {
       trocoPara:       p.trocoPara != null ? String(p.trocoPara) : '',
       taxaEntrega:     String(p.taxaEntrega),
     })
+    setEditTotal(p.totalOriginal != null ? String(Number(p.total)) : '')
     setEditItens(p.itens.map((i) => ({
       produtoId:     i.produtoId,
       nome:          i.produto?.nome ?? '(produto removido)',
@@ -352,6 +355,8 @@ export default function Pedidos() {
     if (!editModal) return
     if (editItens.length === 0) { alert('O pedido deve ter ao menos 1 item'); return }
     if (editPrecos.erro) { alert(editPrecos.erro); return }
+    const totalManual = editTotal.trim() === '' ? null : parseFloat(editTotal.replace(',', '.'))
+    if (totalManual != null && (isNaN(totalManual) || totalManual < 0)) { alert('Valor final inválido'); return }
     setEditSaving(true)
     try {
       await api.patch(`/api/admin/pedidos/${editModal.id}`, {
@@ -372,6 +377,7 @@ export default function Pedidos() {
           quantidade:    i.quantidade,
           observacao:    i.observacao || null,
         })),
+        totalManual,
       })
       setPedidos((prev) => prev.map((p) => (p.id === data.id ? data : p)))
       setEditModal(null)
@@ -719,6 +725,48 @@ export default function Pedidos() {
                 </div>
               )}
             </div>
+
+            {/* Valor final */}
+            {(() => {
+              const calculado = Number((editPrecos.subtotal + (parseFloat(editForm.taxaEntrega) || 0)).toFixed(2))
+              const manual = editTotal.trim() === '' ? null : parseFloat(editTotal.replace(',', '.'))
+              const alterado = manual != null && !isNaN(manual) && Math.abs(manual - calculado) >= 0.005
+              return (
+                <div className={`rounded-lg border p-3 ${alterado ? 'border-amber-400 bg-amber-50' : 'border-gray-200 bg-gray-50'}`}>
+                  <div className="flex items-end gap-3 flex-wrap">
+                    <div>
+                      <label className="block text-xs font-medium text-gray-600 mb-1">Valor final do pedido (R$)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={editTotal}
+                        onChange={(e) => setEditTotal(e.target.value)}
+                        placeholder={editPrecos.carregando ? '…' : calculado.toFixed(2)}
+                        className="w-36 border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
+                      />
+                    </div>
+                    <div className="text-sm text-gray-500 pb-1.5">
+                      Calculado: <strong className="text-gray-700">{editPrecos.carregando ? '…' : fmt(calculado)}</strong>
+                    </div>
+                    {editTotal !== '' && (
+                      <button
+                        type="button"
+                        onClick={() => setEditTotal('')}
+                        className="text-xs text-brand-light hover:underline pb-2"
+                      >
+                        Usar valor calculado
+                      </button>
+                    )}
+                  </div>
+                  <p className={`text-[11px] mt-1.5 ${alterado ? 'text-amber-700 font-semibold' : 'text-gray-400'}`}>
+                    {alterado
+                      ? `✏️ Valor alterado: o pedido ficará marcado como "valor alterado" (calculado ${fmt(calculado)}).`
+                      : 'Deixe em branco para usar o valor calculado. Se digitar outro valor, o pedido fica marcado como "valor alterado".'}
+                  </p>
+                </div>
+              )
+            })()}
           </div>
         </Modal>
       )}
@@ -849,7 +897,18 @@ function PedidoCard({ pedido: p, highlighted, onFlag, onStatus, onPagamentoParci
           </label>
         </div>
         <div className="flex flex-col items-end gap-0.5 shrink-0">
-          <span className="font-bold text-brand">{fmt(p.total)}</span>
+          {p.totalOriginal != null && (
+            <span
+              className="text-[11px] font-bold uppercase tracking-wide text-amber-800 bg-amber-200 border border-amber-400 px-1.5 py-0.5 rounded"
+              title={`Valor calculado pelo cardápio: ${fmt(p.totalOriginal)}`}
+            >
+              ✏️ Valor alterado
+            </span>
+          )}
+          <span className="font-bold text-brand">
+            {p.totalOriginal != null && <span className="text-xs text-gray-400 line-through font-normal mr-1">{fmt(p.totalOriginal)}</span>}
+            {fmt(p.total)}
+          </span>
           {parcialVal > 0 && (
             <span className="text-xs text-orange-600 font-medium">
               Pago: {fmt(parcialVal)} · Restante: {fmt(restante)}
